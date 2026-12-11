@@ -25,28 +25,40 @@ type PickStrategy = 'max' | 'min';
 type Page = 'welcome' | 'menu' | 'announcement' | 'roll' | 'stats' | 'staff' | 'guest';
 type Role = 'manager' | 'staff' | null;
 
-// FF14风格主题样式
+// 比尔格的祝福 · 淡紫蔷薇主题
 const ff14Theme = {
-  background: 'linear-gradient(135deg, #0a0a0a 0%, #1a1a1a 50%, #0f0f0f 100%)',
-  backgroundDark: '#0a0a0a',
-  backgroundCard: 'linear-gradient(135deg, #1a1a1a 0%, #2a2a2a 100%)',
-  gold: '#d4af37',
-  goldLight: '#f4d03f',
-  goldDark: '#b8860b',
-  bronze: '#cd7f32',
-  text: '#f5e6d3',
-  textSecondary: '#d4af37',
-  textMuted: '#8b7355',
-  border: '2px solid #d4af37',
-  borderLight: '1px solid #8b7355',
-  shadow: '0 4px 20px rgba(212, 175, 55, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.1)',
-  shadowHover: '0 6px 30px rgba(212, 175, 55, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.2)',
-  buttonPrimary: 'linear-gradient(135deg, #d4af37 0%, #b8860b 100%)',
-  buttonSecondary: 'linear-gradient(135deg, #2a2a2a 0%, #1a1a1a 100%)',
-  buttonDanger: 'linear-gradient(135deg, #8b0000 0%, #5a0000 100%)',
+  background: 'radial-gradient(circle at 18% 0%, rgba(201, 143, 208, 0.18), transparent 42%), linear-gradient(180deg, #fffdfb 0%, #f7f0ff 52%, #fff8fb 100%)',
+  backgroundDark: '#fffdfb',
+  backgroundCard: 'linear-gradient(160deg, rgba(255, 253, 251, 0.97) 0%, rgba(246, 240, 255, 0.95) 100%)',
+  gold: '#403a80',
+  goldLight: '#6f6bc0',
+  goldDark: '#2b265c',
+  bronze: '#c98fd0',
+  text: '#35305c',
+  textSecondary: '#5b4f9e',
+  textMuted: '#8b82a8',
+  border: '1.5px solid #8a82c4',
+  borderLight: '1px solid #d8d0f0',
+  shadow: '0 12px 36px rgba(64, 58, 128, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.9)',
+  shadowHover: '0 16px 42px rgba(64, 58, 128, 0.2)',
+  buttonPrimary: 'linear-gradient(135deg, #9b91df 0%, #6a5fc0 100%)',
+  buttonSecondary: 'linear-gradient(135deg, #ffffff 0%, #f1eaff 100%)',
+  buttonDanger: 'linear-gradient(135deg, #c97888 0%, #a34a5a 100%)',
 };
 
 // 通用样式生成函数
+
+// 装饰边框：参考比尔格客单展示的细线框与四角饰件
+function PageFrame() {
+  return (
+    <div className="page-frame" aria-hidden="true">
+      <span className="frame-corner tl" />
+      <span className="frame-corner tr" />
+      <span className="frame-corner bl" />
+      <span className="frame-corner br" />
+    </div>
+  );
+}
 
 function App() {
   // 权限和页面导航
@@ -752,14 +764,14 @@ function App() {
     padding: '12px 24px',
     background: currentPage === page ? ff14Theme.buttonPrimary : ff14Theme.buttonSecondary,
     border: currentPage === page ? ff14Theme.border : ff14Theme.borderLight,
-    color: currentPage === page ? '#0a0a0a' : ff14Theme.text,
+    color: currentPage === page ? 'var(--white)' : ff14Theme.text,
     cursor: 'pointer',
     borderRadius: 6,
     fontSize: 14,
     fontWeight: 'bold',
     boxShadow: currentPage === page ? ff14Theme.shadow : 'none',
     transition: 'all 0.3s',
-    textShadow: currentPage === page ? 'none' : '0 1px 2px rgba(0,0,0,0.5)'
+    textShadow: 'none'
   });
 
   // 小按钮（复制 / 换业务）
@@ -801,7 +813,7 @@ function App() {
         color: ff14Theme.text, 
         background: ff14Theme.background, 
         minHeight: '100vh', 
-        fontFamily: '"Microsoft YaHei", "SimSun", serif', 
+        fontFamily: 'var(--font-body)', 
         display: 'flex', 
         flexDirection: 'column', 
         alignItems: 'center', 
@@ -809,6 +821,7 @@ function App() {
         position: 'relative',
         overflow: 'hidden'
       }}>
+        <PageFrame />
         {/* 装饰性背景元素 */}
         <div style={{
           position: 'absolute',
@@ -816,15 +829,18 @@ function App() {
           left: 0,
           right: 0,
           bottom: 0,
-          background: 'radial-gradient(circle at 50% 50%, rgba(212, 175, 55, 0.05) 0%, transparent 70%)',
+          background: 'radial-gradient(circle at 50% 50%, rgba(201, 143, 208, 0.12) 0%, transparent 70%)',
           pointerEvents: 'none'
         }} />
         
+        <span className="commission-script" style={{ position: 'relative', zIndex: 1, marginBottom: 2 }}>
+          Commission
+        </span>
         <h1 style={{ 
           fontSize: 'clamp(28px, 5vw, 42px)', 
           marginBottom: 16,
           color: ff14Theme.gold,
-          textShadow: `0 0 20px ${ff14Theme.gold}, 0 2px 10px rgba(0,0,0,0.8)`,
+          textShadow: '0 1px 0 #ffffff, 0 2px 18px rgba(111, 107, 192, 0.28)',
           fontWeight: 'bold',
           letterSpacing: '2px',
           position: 'relative',
@@ -847,7 +863,7 @@ function App() {
             marginBottom: 32, 
             textAlign: 'center',
             color: ff14Theme.textSecondary,
-            textShadow: `0 0 10px ${ff14Theme.gold}`,
+            textShadow: '0 1px 0 #ffffff',
             fontWeight: 'bold'
           }}>欢迎使用</h2>
           
@@ -906,7 +922,7 @@ function App() {
                 padding: '14px', 
                 background: ff14Theme.buttonPrimary,
                 border: 'none',
-                color: '#0a0a0a',
+                color: 'var(--white)',
                 cursor: 'pointer',
                 borderRadius: 6,
                 fontSize: 16,
@@ -976,9 +992,10 @@ function App() {
       color: ff14Theme.text, 
       background: ff14Theme.background, 
       minHeight: '100vh', 
-      fontFamily: '"Microsoft YaHei", "SimSun", serif',
+      fontFamily: 'var(--font-body)',
       position: 'relative'
     }}>
+      <PageFrame />
       {/* CSS 动画样式 */}
       <style>{`
         @keyframes pulse {
@@ -993,11 +1010,18 @@ function App() {
         left: 0,
         right: 0,
         bottom: 0,
-        background: 'radial-gradient(circle at 20% 30%, rgba(212, 175, 55, 0.03) 0%, transparent 50%), radial-gradient(circle at 80% 70%, rgba(212, 175, 55, 0.03) 0%, transparent 50%)',
+        background: 'radial-gradient(circle at 20% 30%, rgba(111, 107, 192, 0.06) 0%, transparent 50%), radial-gradient(circle at 80% 70%, rgba(111, 107, 192, 0.06) 0%, transparent 50%)',
         pointerEvents: 'none',
         zIndex: 0
       }} />
       
+      <div style={{
+        position: 'relative',
+        zIndex: 1,
+        width: '100%',
+        maxWidth: 1180,
+        margin: '0 auto'
+      }}>
       <div style={{ 
         display: 'flex', 
         justifyContent: 'space-between', 
@@ -1008,14 +1032,23 @@ function App() {
         position: 'relative',
         zIndex: 1
       }}>
-        <h1 style={{ 
-          margin: 0,
-          fontSize: 'clamp(26px, 4vw, 36px)',
-          color: ff14Theme.gold,
-          textShadow: `0 0 20px ${ff14Theme.gold}, 0 2px 10px rgba(0,0,0,0.8)`,
-          fontWeight: 'bold',
-          letterSpacing: '2px'
-        }}>比尔格的祝福菜单</h1>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
+          <span className="commission-script">Commission</span>
+          <h1 style={{ 
+            margin: 0,
+            fontSize: 'clamp(26px, 4vw, 36px)',
+            color: ff14Theme.gold,
+            textShadow: '0 1px 0 #ffffff, 0 2px 18px rgba(111, 107, 192, 0.28)',
+            fontWeight: 'bold',
+            letterSpacing: '2px'
+          }}>比尔格的祝福菜单</h1>
+          <span style={{
+            fontSize: 11,
+            color: 'var(--muted)',
+            letterSpacing: '0.22em',
+            textTransform: 'uppercase'
+          }}>Roll Table · 20:30</span>
+        </div>
         <button 
           onClick={() => {
             setUserRole(null);
@@ -1121,7 +1154,7 @@ function App() {
 
       {/* 今日菜单（仅管理员） */}
       {currentPage === 'menu' && canAccessPage('menu') && (
-        <section style={{ position: 'relative', zIndex: 1 }}>
+        <section style={{ position: 'relative', zIndex: 1, width: '100%', maxWidth: 1100, margin: '0 auto' }}>
           <div style={{
             background: ff14Theme.backgroundCard,
             padding: 'clamp(18px, 3vw, 32px)',
@@ -1134,30 +1167,30 @@ function App() {
               fontSize: 24,
               marginBottom: 12,
               color: ff14Theme.gold,
-              textShadow: `0 0 10px ${ff14Theme.gold}`,
+              textShadow: '0 1px 0 #ffffff',
               fontWeight: 'bold'
             }}>今日菜单</h2>
-            <p style={{ marginBottom: 20, color: '#c9b99a', lineHeight: 1.7 }}>
+            <p style={{ marginBottom: 20, color: 'var(--ink-soft)', lineHeight: 1.7 }}>
               开单和公告都从这里取数据。改完菜单点「保存菜单」即可，不需要改代码；
               速写、摄影、设卡、肖像铭牌、盲盒都可以直接加，也可以写自定义类型。
             </p>
 
             <details style={{
               marginBottom: 20,
-              background: '#1a1a1a',
-              border: '1px solid #3a3a3a',
+              background: 'var(--panel)',
+              border: '1px solid var(--line)',
               borderRadius: 8,
               padding: '10px 14px'
             }}>
               <summary style={{
                 cursor: 'pointer',
-                color: '#f4d03f',
+                color: 'var(--lav)',
                 fontWeight: 'bold',
                 fontSize: 15
               }}>
                 从 QQ 群接龙复制填写
               </summary>
-              <p style={{ margin: '10px 0 8px', fontSize: 13, color: '#a89a80', lineHeight: 1.6 }}>
+              <p style={{ margin: '10px 0 8px', fontSize: 13, color: 'var(--muted)', lineHeight: 1.6 }}>
                 把 QQ 群接龙整段复制进来（<code>2.老师 业务 价格</code> 这种格式），
                 网站会自动转成菜单行；类型按「摄影 / 设卡 / 盲盒」等关键词猜，填入后请检查。
               </p>
@@ -1173,7 +1206,7 @@ function App() {
                 style={{
                   width: '100%',
                   padding: 10,
-                  background: '#0a0a0a',
+                  background: 'var(--white)',
                   color: ff14Theme.text,
                   border: ff14Theme.borderLight,
                   borderRadius: 6,
@@ -1190,7 +1223,7 @@ function App() {
                     padding: '8px 14px',
                     background: ff14Theme.buttonPrimary,
                     border: 'none',
-                    color: '#0a0a0a',
+                    color: 'var(--white)',
                     cursor: 'pointer',
                     borderRadius: 6,
                     fontWeight: 'bold'
@@ -1198,7 +1231,7 @@ function App() {
                 >
                   识别接龙并填入
                 </button>
-                <span style={{ fontSize: 12, color: '#a89a80' }}>
+                <span style={{ fontSize: 12, color: 'var(--muted)' }}>
                   也可以直接粘竖线格式，会自动识别。
                 </span>
               </div>
@@ -1206,7 +1239,7 @@ function App() {
                 <p style={{
                   margin: '8px 0 0',
                   fontSize: 13,
-                  color: looseMessage.startsWith('已识别') ? '#8f8' : '#ffb3b3',
+                  color: looseMessage.startsWith('已识别') ? 'var(--success)' : 'var(--danger)',
                   lineHeight: 1.6
                 }}>
                   {looseMessage}
@@ -1247,7 +1280,7 @@ function App() {
                     resize: 'vertical'
                   }}
                 />
-                <p style={{ marginTop: 8, fontSize: 13, color: '#a89a80', lineHeight: 1.6 }}>
+                <p style={{ marginTop: 8, fontSize: 13, color: 'var(--muted)', lineHeight: 1.6 }}>
                   格式：<code>业务类型 | 老师 | 业务 | 价格 | 名额 | 备注</code><br />
                   价格和备注可以留空；名额不写默认为 1；<code>#</code> 开头是注释。
                 </p>
@@ -1256,18 +1289,18 @@ function App() {
                   <div style={{
                     marginTop: 8,
                     padding: 10,
-                    background: '#3a1a1a',
-                    border: '1px solid #a55',
+                    background: 'var(--danger-bg)',
+                    border: '1px solid var(--danger-line)',
                     borderRadius: 6,
                     fontSize: 13,
-                    color: '#ffb3b3',
+                    color: 'var(--danger)',
                     lineHeight: 1.6
                   }}>
                     {menuErrors.map((error) => <div key={error}>· {error}</div>)}
                   </div>
                 )}
                 {menuMessage && (
-                  <p style={{ marginTop: 8, fontSize: 13, color: '#8f8' }}>{menuMessage}</p>
+                  <p style={{ marginTop: 8, fontSize: 13, color: 'var(--success)' }}>{menuMessage}</p>
                 )}
 
                 <div style={{ marginTop: 12, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -1277,7 +1310,7 @@ function App() {
                       padding: '10px 18px',
                       background: ff14Theme.buttonPrimary,
                       border: 'none',
-                      color: '#0a0a0a',
+                      color: 'var(--white)',
                       cursor: 'pointer',
                       borderRadius: 6,
                       fontWeight: 'bold'
@@ -1305,7 +1338,7 @@ function App() {
               <div>
                 <h3 style={{ fontSize: 18, marginBottom: 10 }}>预览（{parsedMenu.items.length} 条）</h3>
                 {parsedMenu.items.length === 0 ? (
-                  <p style={{ color: '#a89a80' }}>还没有可用的业务，先在上面写一行吧。</p>
+                  <p style={{ color: 'var(--muted)' }}>还没有可用的业务，先在上面写一行吧。</p>
                 ) : (
                   <div style={{
                     maxHeight: 480,
@@ -1318,22 +1351,22 @@ function App() {
                       <div
                         key={item.id}
                         style={{
-                          background: '#1a1a1a',
-                          border: '1px solid #3a3a3a',
+                          background: 'var(--panel)',
+                          border: '1px solid var(--line)',
                           borderRadius: 6,
                           padding: 10
                         }}
                       >
                         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
                           <div>
-                            <div style={{ color: '#f4d03f', fontWeight: 'bold', marginBottom: 4 }}>
+                            <div style={{ color: 'var(--lav)', fontWeight: 'bold', marginBottom: 4 }}>
                               {item.businessType} · {item.staffId}
                             </div>
-                            <div style={{ fontSize: 14, color: '#ddd' }}>
+                            <div style={{ fontSize: 14, color: 'var(--ink-soft)' }}>
                               {item.serviceName}{item.priceInfo ? ` · ${item.priceInfo}` : ''} · {item.slots} 位
                             </div>
                             {item.note && (
-                              <div style={{ fontSize: 12, color: '#a89a80', marginTop: 4, lineHeight: 1.5 }}>
+                              <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 4, lineHeight: 1.5 }}>
                                 {item.note}
                               </div>
                             )}
@@ -1346,8 +1379,8 @@ function App() {
                             style={{
                               alignSelf: 'center',
                               padding: '6px 10px',
-                              background: '#2b2d30',
-                              border: '1px solid #8b7355',
+                              background: 'var(--panel-2)',
+                              border: '1px solid var(--line-strong)',
                               color: ff14Theme.text,
                               cursor: 'pointer',
                               borderRadius: 4,
@@ -1370,7 +1403,7 @@ function App() {
 
       {/* 页面1：生成公告（仅管理员） */}
       {currentPage === 'announcement' && canAccessPage('announcement') && (
-        <section style={{ position: 'relative', zIndex: 1 }}>
+        <section style={{ position: 'relative', zIndex: 1, width: '100%', maxWidth: 600, margin: '0 auto' }}>
           <div style={{
             background: ff14Theme.backgroundCard,
             padding: 'clamp(18px, 3vw, 32px)',
@@ -1383,10 +1416,10 @@ function App() {
               fontSize: 24, 
               marginBottom: 12,
               color: ff14Theme.gold,
-              textShadow: `0 0 10px ${ff14Theme.gold}`,
+              textShadow: '0 1px 0 #ffffff',
               fontWeight: 'bold'
             }}>开单：填写业务信息</h2>
-            <p style={{ marginBottom: 20, color: '#c9b99a', lineHeight: 1.6 }}>
+            <p style={{ marginBottom: 20, color: 'var(--ink-soft)', lineHeight: 1.6 }}>
               从「今日菜单」选一笔业务，公告会自动带出业务类型、老师、价格和名额；也可以手动填写。
             </p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -1417,7 +1450,7 @@ function App() {
               </select>
             </label>
             {menuItems.length === 0 && (
-              <p style={{ fontSize: 13, color: '#f4d03f' }}>
+              <p style={{ fontSize: 13, color: 'var(--lav)' }}>
                 菜单还是空的，先到「今日菜单」页添加，或者直接在下面手动填写。
               </p>
             )}
@@ -1425,11 +1458,11 @@ function App() {
               <p style={{
                 margin: 0,
                 padding: '8px 10px',
-                background: '#2b2d30',
-                border: '1px solid #3a3a3a',
+                background: 'var(--panel-2)',
+                border: '1px solid var(--line)',
                 borderRadius: 6,
                 fontSize: 13,
-                color: '#c9b99a',
+                color: 'var(--ink-soft)',
                 lineHeight: 1.6
               }}>
                 备注：{selectedMenuItem.note}
@@ -1541,7 +1574,7 @@ function App() {
                 marginTop: 12,
                 background: ff14Theme.buttonPrimary,
                 border: 'none',
-                color: '#0a0a0a',
+                color: 'var(--white)',
                 borderRadius: 6,
                 fontWeight: 'bold',
                 cursor: 'pointer'
@@ -1549,12 +1582,12 @@ function App() {
             >
               生成公告文案
             </button>
-            {errorMessage && <p style={{ color: '#f88' }}>{errorMessage}</p>}
+            {errorMessage && <p style={{ color: 'var(--danger)' }}>{errorMessage}</p>}
             {currentRecordToday && (
               <div style={{
                 padding: 10,
-                background: '#3a2a1a',
-                border: '1px solid #d4af37',
+                background: 'var(--warn-bg)',
+                border: '1px solid var(--lav-deep)',
                 borderRadius: 6,
                 fontSize: 13,
                 lineHeight: 1.6
@@ -1565,13 +1598,13 @@ function App() {
               </div>
             )}
             {announcementPreview && (
-              <div style={{ background: '#2b2d30', padding: 12, borderRadius: 6, lineHeight: 1.6 }}>
+              <div style={{ background: 'var(--panel-2)', padding: 12, borderRadius: 6, lineHeight: 1.6 }}>
                 <strong>公告预览：</strong>
                 <p style={{ whiteSpace: 'pre-wrap', margin: '6px 0 0' }}>{announcementPreview}</p>
               </div>
             )}
             {announcement && (
-              <div style={{ background: '#1f6feb20', padding: 12, borderRadius: 6, lineHeight: 1.6 }}>
+              <div style={{ background: 'rgba(111, 107, 192, 0.12)', padding: 12, borderRadius: 6, lineHeight: 1.6 }}>
                 <div style={{
                   display: 'flex',
                   justifyContent: 'space-between',
@@ -1596,7 +1629,7 @@ function App() {
                   style={{
                     width: '100%',
                     padding: 10,
-                    background: '#0a0a0a',
+                    background: 'var(--white)',
                     color: ff14Theme.text,
                     border: ff14Theme.borderLight,
                     borderRadius: 6,
@@ -1613,7 +1646,7 @@ function App() {
                       padding: '10px 16px',
                       background: ff14Theme.buttonPrimary,
                       border: 'none',
-                      color: '#0a0a0a',
+                      color: 'var(--white)',
                       borderRadius: 6,
                       fontWeight: 'bold',
                       cursor: 'pointer'
@@ -1631,13 +1664,13 @@ function App() {
 
       {/* 页面2：粘贴roll结果（仅管理员） */}
       {currentPage === 'roll' && canAccessPage('roll') && (
-        <section>
+        <section style={{ position: 'relative', zIndex: 1, width: '100%', maxWidth: 900, margin: '0 auto' }}>
           <h2 style={{ fontSize: 20, marginBottom: 12 }}>粘贴 roll 结果，自动选人</h2>
           <div style={{
             marginBottom: 16,
             padding: '10px 12px',
-            background: '#2b2d30',
-            border: '1px solid #444',
+            background: 'var(--panel-2)',
+            border: '1px solid var(--line)',
             borderRadius: 6,
             display: 'flex',
             justifyContent: 'space-between',
@@ -1674,7 +1707,7 @@ function App() {
             <button 
               onClick={handleRunRoll} 
               aria-label="生成中选结果"
-              style={{ padding: '10px 16px', background: '#1f6feb', border: 'none', color: '#fff', cursor: 'pointer', borderRadius: 4 }}
+              style={{ padding: '10px 16px', background: 'var(--lav)', border: 'none', color: '#fff', cursor: 'pointer', borderRadius: 4 }}
             >
               生成中选结果
             </button>
@@ -1684,13 +1717,13 @@ function App() {
                 setResultMessage('');
               }}
               aria-label="清空输入"
-              style={{ padding: '10px 16px', background: '#2b2d30', border: '1px solid #444', color: '#fff', cursor: 'pointer', borderRadius: 4 }}
+              style={{ padding: '10px 16px', background: 'var(--panel-2)', border: '1px solid var(--line)', color: 'var(--ink)', cursor: 'pointer', borderRadius: 4 }}
             >
               清空输入
             </button>
           </div>
           {resultMessage && (
-            <div style={{ marginTop: 16, background: '#2b2d30', padding: 16, borderRadius: 6 }}>
+            <div style={{ marginTop: 16, background: 'var(--panel-2)', padding: 16, borderRadius: 6 }}>
               <div style={{
                 display: 'flex',
                 justifyContent: 'space-between',
@@ -1715,7 +1748,7 @@ function App() {
                     padding: '10px 16px',
                     background: ff14Theme.buttonPrimary,
                     border: 'none',
-                    color: '#0a0a0a',
+                    color: 'var(--white)',
                     borderRadius: 6,
                     fontWeight: 'bold',
                     cursor: 'pointer'
@@ -1728,18 +1761,18 @@ function App() {
           )}
 
           {/* 数据保存状态提示 */}
-          <div style={{ marginTop: 16, padding: 12, background: '#1a3a1a', border: '1px solid #4a8', borderRadius: 6, fontSize: 14 }}>
-            <div style={{ color: '#8f8', marginBottom: 4 }}>
+          <div style={{ marginTop: 16, padding: 12, background: 'var(--success-bg)', border: '1px solid var(--success-line)', borderRadius: 6, fontSize: 14 }}>
+            <div style={{ color: 'var(--success)', marginBottom: 4 }}>
               ✓ 数据自动保存：{allRecords.length > 0 ? `已保存 ${allRecords.length} 条记录到浏览器本地存储` : '暂无记录（添加记录后会自动保存）'}
             </div>
-            <div style={{ color: '#aaa', fontSize: 12 }}>
+            <div style={{ color: 'var(--muted)', fontSize: 12 }}>
               提示：数据保存在浏览器本地，刷新页面后不会丢失。打开浏览器控制台（F12）可查看保存日志。
             </div>
           </div>
 
           {/* 所有记录列表（可删除） */}
           {allRecords.length > 0 && (
-            <div style={{ marginTop: 32, background: '#2b2d30', padding: 16, borderRadius: 8 }}>
+            <div style={{ marginTop: 32, background: 'var(--panel-2)', padding: 16, borderRadius: 8 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
                 <h3 style={{ fontSize: 18, margin: 0 }}>所有roll点记录（共 {allRecords.length} 条）</h3>
                 <button 
@@ -1750,25 +1783,25 @@ function App() {
                     }
                   }}
                   aria-label="清空所有记录"
-                  style={{ padding: '8px 16px', background: '#dc3545', border: 'none', color: '#fff', cursor: 'pointer', borderRadius: 4, fontSize: 14 }}
+                  style={{ padding: '8px 16px', background: 'var(--danger)', border: 'none', color: '#fff', cursor: 'pointer', borderRadius: 4, fontSize: 14 }}
                 >
                   清空所有记录
                 </button>
               </div>
               <div style={{ maxHeight: 400, overflowY: 'auto' }}>
                 {allRecords.map((record, idx) => (
-                  <div key={record.id} style={{ marginBottom: 12, padding: 12, background: '#1a1a1a', borderRadius: 4, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                  <div key={record.id} style={{ marginBottom: 12, padding: 12, background: 'var(--panel)', borderRadius: 4, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                     <div style={{ flex: 1 }}>
-                      <div style={{ fontSize: 12, color: '#aaa', marginBottom: 4 }}>
+                      <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 4 }}>
                         #{idx + 1} - {record.time.toLocaleString('zh-CN')}
                       </div>
                       <div style={{ marginBottom: 4 }}>
                         <strong>店员：</strong>{record.staffId} | <strong>业务：</strong>{record.businessType ? `${record.businessType} · ` : ''}{record.serviceName} | <strong>名额：</strong>{record.amount}
                       </div>
-                      <div style={{ fontSize: 14, color: '#ccc', marginBottom: 4 }}>
+                      <div style={{ fontSize: 14, color: 'var(--ink-soft)', marginBottom: 4 }}>
                         参与：{record.customers.map(c => `${c.customerId}(${c.rollValue})`).join('、')}
                       </div>
-                      <div style={{ fontSize: 14, color: '#1f6feb' }}>
+                      <div style={{ fontSize: 14, color: 'var(--lav)' }}>
                         中选：{record.selectedCustomers.map(c => `${c.customerId}(${c.rollValue})`).join('、')}
                       </div>
                     </div>
@@ -1781,7 +1814,7 @@ function App() {
                       aria-label={`删除记录 ${idx + 1}`}
                       style={{ 
                         padding: '6px 12px', 
-                        background: '#dc3545', 
+                        background: 'var(--danger)', 
                         border: 'none', 
                         color: '#fff', 
                         cursor: 'pointer', 
@@ -1801,15 +1834,15 @@ function App() {
 
           {/* 中选结果汇总 */}
           {selectedSummary.length > 0 && (
-            <div style={{ marginTop: 32, background: '#2b2d30', padding: 16, borderRadius: 8 }}>
+            <div style={{ marginTop: 32, background: 'var(--panel-2)', padding: 16, borderRadius: 8 }}>
               <h3 style={{ fontSize: 18, marginBottom: 16 }}>中选结果汇总</h3>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 12 }}>
                 {selectedSummary.map((item, idx) => (
-                  <div key={idx} style={{ background: '#1a1a1a', padding: 12, borderRadius: 4 }}>
-                    <div style={{ fontSize: 16, fontWeight: 'bold', marginBottom: 4, color: '#1f6feb' }}>
+                  <div key={idx} style={{ background: 'var(--panel)', padding: 12, borderRadius: 4 }}>
+                    <div style={{ fontSize: 16, fontWeight: 'bold', marginBottom: 4, color: 'var(--lav)' }}>
                       {item.customerId}
                     </div>
-                    <div style={{ fontSize: 14, color: '#aaa' }}>
+                    <div style={{ fontSize: 14, color: 'var(--muted)' }}>
                       中选次数：{item.count} 次
                     </div>
                   </div>
@@ -1832,8 +1865,8 @@ function App() {
                 alignItems: 'center', 
                 gap: 6, 
                 padding: '6px 12px', 
-                background: syncStatus === 'synced' || syncStatus === 'firebase' ? '#1a3a1a' : syncStatus === 'syncing' ? '#3a3a1a' : '#2b2d30',
-                border: `1px solid ${syncStatus === 'synced' || syncStatus === 'firebase' ? '#4a8' : syncStatus === 'syncing' ? '#8a8' : '#444'}`,
+                background: syncStatus === 'synced' || syncStatus === 'firebase' ? 'var(--success-bg)' : syncStatus === 'syncing' ? 'var(--warn-bg)' : 'var(--panel-2)',
+                border: `1px solid ${syncStatus === 'synced' || syncStatus === 'firebase' ? 'var(--success-line)' : syncStatus === 'syncing' ? 'var(--warn-line)' : 'var(--line)'}`,
                 borderRadius: 4,
                 fontSize: 12
               }}>
@@ -1845,11 +1878,11 @@ function App() {
                     width: 8,
                     height: 8,
                     borderRadius: '50%',
-                    background: syncStatus === 'synced' || syncStatus === 'firebase' ? '#4f8' : syncStatus === 'syncing' ? '#ff8' : database ? '#4af' : '#888',
+                    background: syncStatus === 'synced' || syncStatus === 'firebase' ? 'var(--success-dot)' : syncStatus === 'syncing' ? 'var(--warn)' : database ? 'var(--info-dot)' : 'var(--muted)',
                     animation: syncStatus === 'syncing' ? 'pulse 1.5s infinite' : 'none'
                   }}
                 ></span>
-                <span style={{ color: syncStatus === 'synced' || syncStatus === 'firebase' ? '#8f8' : syncStatus === 'syncing' ? '#ff8' : database ? '#8af' : '#aaa' }}>
+                <span style={{ color: syncStatus === 'synced' || syncStatus === 'firebase' ? 'var(--success)' : syncStatus === 'syncing' ? 'var(--warn)' : database ? 'var(--info)' : 'var(--muted)' }}>
                   {syncStatus === 'firebase' ? '✅ Firebase实时同步' : syncStatus === 'synced' ? '已同步' : syncStatus === 'syncing' ? '同步中...' : database ? '🌐 Firebase已连接' : '实时同步已启用'}
                 </span>
               </div>
@@ -1861,7 +1894,7 @@ function App() {
                   padding: '6px 12px',
                   background: ff14Theme.buttonPrimary,
                   border: 'none',
-                  color: '#0a0a0a',
+                  color: 'var(--white)',
                   cursor: 'pointer',
                   borderRadius: 4,
                   fontSize: 12,
@@ -1887,7 +1920,7 @@ function App() {
                   aria-label="导出数据"
                   style={{
                     padding: '6px 12px',
-                    background: '#1f6feb',
+                    background: 'var(--lav)',
                     border: 'none',
                     color: '#fff',
                     cursor: 'pointer',
@@ -1902,9 +1935,9 @@ function App() {
               {/* 导入数据按钮 */}
               <label style={{
                 padding: '6px 12px',
-                background: '#2b2d30',
-                border: '1px solid #444',
-                color: '#fff',
+                background: 'var(--panel-2)',
+                border: '1px solid var(--line)',
+                color: 'var(--ink)',
                 cursor: 'pointer',
                 borderRadius: 4,
                 fontSize: 12,
@@ -1926,16 +1959,16 @@ function App() {
           <div style={{ 
             marginBottom: 16, 
             padding: 12, 
-            background: '#1a3a1a', 
-            border: '1px solid #4a8', 
+            background: 'var(--success-bg)', 
+            border: '1px solid var(--success-line)', 
             borderRadius: 6, 
             fontSize: 13,
             lineHeight: 1.6
           }}>
-            <div style={{ color: '#8f8', marginBottom: 4, fontWeight: 'bold' }}>
+            <div style={{ color: 'var(--success)', marginBottom: 4, fontWeight: 'bold' }}>
               ✨ 实时同步功能
             </div>
-            <div style={{ color: '#aaa', fontSize: 12 }}>
+            <div style={{ color: 'var(--muted)', fontSize: 12 }}>
               {database ? (
                 <>
                   • <strong>Firebase实时同步</strong>：管理员更新数据后，全国各地的店员都能实时看到最新数据（无需刷新）<br/>
@@ -1954,25 +1987,25 @@ function App() {
             </div>
           </div>
           {allRecords.length === 0 ? (
-            <p style={{ color: '#aaa' }}>暂无记录，请等待管理员录入数据。您可以点击"手动同步"按钮尝试获取最新数据。</p>
+            <p style={{ color: 'var(--muted)' }}>暂无记录，请等待管理员录入数据。您可以点击"手动同步"按钮尝试获取最新数据。</p>
           ) : (
-            <div style={{ background: '#2b2d30', padding: 16, borderRadius: 8, overflowX: 'auto' }}>
+            <div style={{ background: 'var(--panel-2)', padding: 16, borderRadius: 8, overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 600 }}>
                 <thead>
-                  <tr style={{ background: '#1a1a1a' }}>
-                    <th style={{ padding: 8, textAlign: 'left', border: '1px solid #444' }}>店员ID</th>
-                    <th style={{ padding: 8, textAlign: 'left', border: '1px solid #444' }}>业务名称</th>
-                    <th style={{ padding: 8, textAlign: 'right', border: '1px solid #444' }}>数量</th>
-                    <th style={{ padding: 8, textAlign: 'left', border: '1px solid #444' }}>客人ID</th>
+                  <tr style={{ background: 'var(--panel)' }}>
+                    <th style={{ padding: 8, textAlign: 'left', border: '1px solid var(--line)' }}>店员ID</th>
+                    <th style={{ padding: 8, textAlign: 'left', border: '1px solid var(--line)' }}>业务名称</th>
+                    <th style={{ padding: 8, textAlign: 'right', border: '1px solid var(--line)' }}>数量</th>
+                    <th style={{ padding: 8, textAlign: 'left', border: '1px solid var(--line)' }}>客人ID</th>
                   </tr>
                 </thead>
                 <tbody>
                   {allRecords.map((record, idx) => (
-                    <tr key={record.id} style={{ background: idx % 2 === 0 ? '#2b2d30' : '#1a1a1a' }}>
-                      <td style={{ padding: 8, border: '1px solid #444' }}>{record.staffId}</td>
-                      <td style={{ padding: 8, border: '1px solid #444' }}>{record.serviceName}</td>
-                      <td style={{ padding: 8, textAlign: 'right', border: '1px solid #444' }}>{record.amount}</td>
-                      <td style={{ padding: 8, border: '1px solid #444' }}>
+                    <tr key={record.id} style={{ background: idx % 2 === 0 ? 'var(--panel-2)' : 'var(--panel)' }}>
+                      <td style={{ padding: 8, border: '1px solid var(--line)' }}>{record.staffId}</td>
+                      <td style={{ padding: 8, border: '1px solid var(--line)' }}>{record.serviceName}</td>
+                      <td style={{ padding: 8, textAlign: 'right', border: '1px solid var(--line)' }}>{record.amount}</td>
+                      <td style={{ padding: 8, border: '1px solid var(--line)' }}>
                         {record.selectedCustomers.map(c => c.customerId).join('、')}
                       </td>
                     </tr>
@@ -1997,7 +2030,7 @@ function App() {
                   padding: '10px 20px', 
                   background: ff14Theme.buttonPrimary,
                   border: 'none',
-                  color: '#0a0a0a',
+                  color: 'var(--white)',
                   cursor: 'pointer',
                   borderRadius: 6,
                   fontSize: 14,
@@ -2033,25 +2066,25 @@ function App() {
             </label>
           </div>
           {!staffViewerId ? (
-            <p style={{ color: '#aaa' }}>请输入店员ID查看专属记录。</p>
+            <p style={{ color: 'var(--muted)' }}>请输入店员ID查看专属记录。</p>
           ) : staffView.length === 0 ? (
-            <p style={{ color: '#aaa' }}>暂无该店员的记录，或店员ID不匹配。</p>
+            <p style={{ color: 'var(--muted)' }}>暂无该店员的记录，或店员ID不匹配。</p>
           ) : (
-            <div style={{ background: '#2b2d30', padding: 16, borderRadius: 8 }}>
+            <div style={{ background: 'var(--panel-2)', padding: 16, borderRadius: 8 }}>
               <h3 style={{ marginBottom: 12 }}>该店员的记录（共 {staffView.length} 条）</h3>
               <div style={{ maxHeight: 500, overflowY: 'auto' }}>
                 {staffView.map((record: any, idx: number) => (
-                  <div key={idx} style={{ marginBottom: 12, padding: 12, background: '#1a1a1a', borderRadius: 4 }}>
-                    <div style={{ fontSize: 12, color: '#aaa', marginBottom: 4 }}>
+                  <div key={idx} style={{ marginBottom: 12, padding: 12, background: 'var(--panel)', borderRadius: 4 }}>
+                    <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 4 }}>
                       {record.time}
                     </div>
                     <div style={{ marginBottom: 4 }}>
                       <strong>业务：</strong>{record.serviceName} | <strong>名额：</strong>{record.amount}
                     </div>
-                    <div style={{ fontSize: 14, color: '#ccc' }}>
+                    <div style={{ fontSize: 14, color: 'var(--ink-soft)' }}>
                       参与顾客：{record.customers.map((c: any) => `${c.customerId}(${c.rollValue})`).join('、')}
                     </div>
-                    <div style={{ fontSize: 14, color: '#1f6feb', marginTop: 4 }}>
+                    <div style={{ fontSize: 14, color: 'var(--lav)', marginTop: 4 }}>
                       中选：{record.selectedCustomers.map((c: any) => `${c.customerId}(${c.rollValue})`).join('、')}
                     </div>
                   </div>
@@ -2067,24 +2100,24 @@ function App() {
         <section>
           <h2 style={{ fontSize: 20, marginBottom: 16 }}>roll点查询</h2>
           {guestView.length === 0 ? (
-            <p style={{ color: '#aaa' }}>暂无公开记录。</p>
+            <p style={{ color: 'var(--muted)' }}>暂无公开记录。</p>
           ) : (
-            <div style={{ background: '#2b2d30', padding: 16, borderRadius: 8 }}>
+            <div style={{ background: 'var(--panel-2)', padding: 16, borderRadius: 8 }}>
               <h3 style={{ marginBottom: 12 }}>所有roll点记录（共 {guestView.length} 条）</h3>
               <div style={{ maxHeight: 500, overflowY: 'auto' }}>
                 {guestView.map((summary: any, idx: number) => (
-                  <div key={idx} style={{ marginBottom: 12, padding: 12, background: '#1a1a1a', borderRadius: 4 }}>
-                    <div style={{ fontSize: 12, color: '#aaa', marginBottom: 4 }}>
+                  <div key={idx} style={{ marginBottom: 12, padding: 12, background: 'var(--panel)', borderRadius: 4 }}>
+                    <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 4 }}>
                       {summary.transactionTime}
                     </div>
                     <div style={{ marginBottom: 4 }}>
                       <strong>店员：</strong>{summary.staffId} | <strong>业务：</strong>{summary.serviceName} | 
                       <strong>名额：</strong>{summary.amount}
                     </div>
-                    <div style={{ fontSize: 14, color: '#ccc', marginBottom: 4 }}>
+                    <div style={{ fontSize: 14, color: 'var(--ink-soft)', marginBottom: 4 }}>
                       参与：{summary.customerRolls}
                     </div>
-                    <div style={{ fontSize: 14, color: '#1f6feb' }}>
+                    <div style={{ fontSize: 14, color: 'var(--lav)' }}>
                       中选：{summary.selected}
                     </div>
                   </div>
@@ -2094,8 +2127,13 @@ function App() {
           )}
         </section>
       )}
+
+      <footer className="page-footer">Byregot · 比尔格的祝福 · Roll Table</footer>
+      </div>
     </div>
   );
 }
 
 export default App;
+
+
