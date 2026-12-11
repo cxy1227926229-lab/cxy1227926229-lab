@@ -7,7 +7,8 @@
 
 // 预设业务、拒接类型（实际应在数据库或全局管理器中可动态维护）
 const PRESET_SERVICES = [
-    '速写', '摄影', '300w盲盒', '500w盲盒'
+    '转手绘肖像', '桌宠', '拍公肥小食', '简单设卡', '摄影盲盒',
+    '立等可取证件照', '电影照盲盒', '跟拍', '神裁盲盒', '盲盒B', '盲盒'
 ];
 const PRESET_REFUSAL_TYPES = [
     '无拒接', '时间冲突', '风格不符', '价格异议'
@@ -27,6 +28,8 @@ type TransactionRecord = {
     selectedCustomer: CustomerRoll | null; // 兼容旧逻辑的首位中选顾客
     staffId: string; // 店员ID或称号
     serviceName: string;
+    businessType?: string; // 业务类型：速写 / 摄影 / 设卡 / 肖像铭牌 / 盲盒
+    priceInfo?: string; // 价格或数量信息，如 500w、无偿
     amount: number; // 名额数量
     money: number; // 交易总金额
     refusalType: string;
@@ -83,7 +86,9 @@ function createTransactionRecord(
     money: number,
     refusalType: string,
     pickStrategy: 'max' | 'min' = 'max',
-    winnerCount: number = 1
+    winnerCount: number = 1,
+    businessType: string = '',
+    priceInfo: string = ''
 ): TransactionRecord {
     const selectedCustomers = pickCustomersByRoll(customers, pickStrategy, winnerCount);
     return {
@@ -94,6 +99,8 @@ function createTransactionRecord(
         selectedCustomer: selectedCustomers[0] ?? null,
         staffId,
         serviceName,
+        businessType,
+        priceInfo,
         amount,
         money,
         refusalType,
@@ -114,9 +121,11 @@ function generateRollResultMessage(tr: TransactionRecord): string {
 
     const staffText = tr.staffId ? `[${tr.staffId}]` : '（未填写）';
     const serviceText = tr.serviceName || '（未填写）';
+    const typeText = tr.businessType ? ` ${tr.businessType}业务` : ' 业务';
+    const priceText = tr.priceInfo ? `（${tr.priceInfo}）` : '';
 
     let result = `本次 roll 点结束！共选出 ${tr.selectedCustomers.length} 位顾客：${winnerLines}。`;
-    result += `\n老师 ${staffText} 将提供 [${serviceText}] 服务，名额：${tr.amount}。`;
+    result += `\n老师 ${staffText} 将提供 [${serviceText}]${typeText}${priceText}，名额：${tr.amount}。`;
     result += `\n取点规则：${pickText}点优先。请${tr.selectedCustomers.length}位大人稍后等待我私聊。`;
     if (tr.money) {
         result += `\n交易金额：${tr.money} 金币（或等价单位）。`;

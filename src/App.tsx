@@ -10,9 +10,18 @@ import {
   type TransactionRecord
 } from './core';
 import { database, ref, onValue, set, off } from './firebase';
+import {
+  BUSINESS_TYPES,
+  DEFAULT_MENU_TEXT,
+  MENU_STORAGE_KEY,
+  parseLooseMenuText,
+  parseMenuText,
+  serializeMenuItems,
+  type MenuItem
+} from './menu';
 
 type PickStrategy = 'max' | 'min';
-type Page = 'welcome' | 'announcement' | 'roll' | 'stats' | 'staff' | 'guest';
+type Page = 'welcome' | 'menu' | 'announcement' | 'roll' | 'stats' | 'staff' | 'guest';
 type Role = 'manager' | 'staff' | null;
 
 // FF14风格主题样式
@@ -46,10 +55,23 @@ function App() {
 
   // 基础信息输入
   const [staffId, setStaffId] = useState('');
+  const [businessType, setBusinessType] = useState('速写');
   const [serviceName, setServiceName] = useState('');
   const [priceInfo, setPriceInfo] = useState(''); // 例如"500w"
   const [slots, setSlots] = useState(1); // 名额数量 == 中选人数
   const [pickStrategy, setPickStrategy] = useState<PickStrategy>('min');
+
+  // 今日菜单（公告与开单的数据源）
+  const [menuText, setMenuText] = useState(DEFAULT_MENU_TEXT);
+  const [menuItems, setMenuItems] = useState<MenuItem[]>(() => parseMenuText(DEFAULT_MENU_TEXT).items);
+  const [menuErrors, setMenuErrors] = useState<string[]>([]);
+  const [menuMessage, setMenuMessage] = useState('');
+  const [selectedMenuId, setSelectedMenuId] = useState('');
+  const [looseText, setLooseText] = useState('');
+  const [looseMessage, setLooseMessage] = useState('');
+
+  // 复制按钮的短暂反馈
+  const [copiedKey, setCopiedKey] = useState('');
 
   // 文案与 roll 结果
   const [announcement, setAnnouncement] = useState('');
@@ -80,6 +102,21 @@ function App() {
   useEffect(() => {
     allRecordsRef.current = allRecords;
   }, [allRecords]);
+
+  // 读取上次保存的今日菜单
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(MENU_STORAGE_KEY);
+      if (!saved) return;
+      const parsed = parseMenuText(saved);
+      if (parsed.items.length > 0) {
+        setMenuText(saved);
+        setMenuItems(parsed.items);
+      }
+    } catch (error) {
+      console.warn('读取菜单失败:', error);
+    }
+  }, []);
 
   // 初始化 BroadcastChannel（用于跨标签页实时同步）
   useEffect(() => {
@@ -333,20 +370,172 @@ function App() {
     const target = `【${pricePart}${serviceName || '业务名称未填'}（${staffId || '店员未填'}）】`;
     const pickText = pickStrategy === 'min' ? '最小' : '最大';
     const slotText = slots > 1 ? `${slots} 位大人` : `1 位大人`;
-    return `打扰致歉——请想要指定${target}速写业务的大人，在说话频道复制【/random】进行 roll 点，取点数${pickText}的${slotText}。`;
-  }, [staffId, serviceName, priceInfo, pickStrategy, slots]);
+    const typeText = businessType ? `${businessType}业务` : '业务';
+    return `打扰致歉——请想要指定${target}${typeText}的大人，在说话频道复制【/random】进行 roll 点，取点数${pickText}的${slotText}。`;
+  }, [staffId, serviceName, priceInfo, pickStrategy, slots, businessType]);
+
+  // 菜单文本的实时预览（保存前也能检查）
+  const parsedMenu = useMemo(() => parseMenuText(menuText), [menuText]);
+  const menuTypes = useMemo(
+    () => Array.from(new Set([...BUSINESS_TYPES, ...menuItems.map((item) => item.businessType), businessType].filter(Boolean))),
+    [menuItems, businessType]
+  );
+  const selectedMenuItem = useMemo(
+    () => menuItems.find((item) => item.id === selectedMenuId) ?? null,
+    [menuItems, selectedMenuId]
+  );
+
+  // 当前这笔业务今天是否已经出过结果，防止重复记录
+  const currentRecordToday = useMemo(() => {
+    if (!staffId || !serviceName) return null;
+    const today = new Date().toDateString();
+    return allRecords.find((record) =>
+      new Date(record.time).toDateString() === today &&
+      record.staffId === staffId &&
+      record.serviceName === serviceName
+    ) ?? null;
+  }, [allRecords, staffId, serviceName]);
 
   const handleGenerateAnnouncement = () => {
     if (!staffId || !serviceName) {
       setErrorMessage('请先填写店员和业务名称。');
       return;
     }
+    if (!businessType) {
+      setErrorMessage('请选择业务类型（速写 / 摄影 / 设卡 / 肖像铭牌）。');
+      return;
+    }
     setErrorMessage('');
     setAnnouncement(announcementPreview);
   };
 
+  // 从菜单带出业务类型、老师、价格、名额
+  const applyMenuItem = (item: MenuItem) => {
+    setSelectedMenuId(item.id);
+    setBusinessType(item.businessType);
+    setStaffId(item.staffId);
+    setServiceName(item.serviceName);
+    setPriceInfo(item.priceInfo);
+    setSlots(item.slots);
+    setAnnouncement('');
+    setResultMessage('');
+    setErrorMessage('');
+  };
+
+  const handleMenuItemSelect = (id: string) => {
+    setSelectedMenuId(id);
+    const item = menuItems.find((entry) => entry.id === id);
+    if (item) applyMenuItem(item);
+  };
+
+  const copyToClipboard = async (text: string, key: string) => {
+    if (!text) return;
+    let success = false;
+
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+        success = true;
+      }
+    } catch {
+      success = false;
+    }
+
+    // 老浏览器 / 没有剪贴板权限时的兜底
+    if (!success) {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.setAttribute('readonly', '');
+      textarea.style.position = 'fixed';
+      textarea.style.top = '-1000px';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        success = document.execCommand('copy');
+      } catch {
+        success = false;
+      }
+      document.body.removeChild(textarea);
+    }
+
+    if (success) {
+      setCopiedKey(key);
+      window.setTimeout(() => {
+        setCopiedKey((current) => (current === key ? '' : current));
+      }, 1800);
+    } else {
+      window.alert('复制失败，请手动选中文字复制。');
+    }
+  };
+
+  const handleSaveMenu = () => {
+    const parsed = parseMenuText(menuText);
+    setMenuErrors(parsed.errors);
+    if (parsed.errors.length > 0) {
+      setMenuMessage('');
+      return;
+    }
+
+    setMenuItems(parsed.items);
+    setSelectedMenuId('');
+    localStorage.setItem(MENU_STORAGE_KEY, menuText);
+    setMenuMessage(`✅ 已保存 ${parsed.items.length} 条业务，开单时可以直接选。`);
+    window.setTimeout(() => setMenuMessage(''), 3000);
+  };
+
+  const handleLooseImport = () => {
+    const parsed = parseLooseMenuText(looseText);
+    if (parsed.errors.length > 0) {
+      setLooseMessage(parsed.errors.join('；'));
+      return;
+    }
+
+    if (menuText.trim() && menuText !== DEFAULT_MENU_TEXT) {
+      if (!window.confirm('识别后会覆盖上面的菜单文本，继续吗？')) return;
+    }
+
+    const text = serializeMenuItems(parsed.items);
+    setMenuText(text);
+    setMenuItems(parsed.items);
+    localStorage.setItem(MENU_STORAGE_KEY, text);
+    setMenuErrors([]);
+    setSelectedMenuId('');
+    setLooseMessage(`已识别并保存 ${parsed.items.length} 条；类型是按关键词猜的，改完再点一次「保存菜单」。`);
+    window.setTimeout(() => setLooseMessage(''), 8000);
+  };
+
+  const handleResetMenu = () => {
+    if (!window.confirm('恢复为示例菜单？当前编辑的内容会被覆盖。')) return;
+    const parsed = parseMenuText(DEFAULT_MENU_TEXT);
+    setMenuText(DEFAULT_MENU_TEXT);
+    setMenuItems(parsed.items);
+    setMenuErrors([]);
+    setSelectedMenuId('');
+    localStorage.setItem(MENU_STORAGE_KEY, DEFAULT_MENU_TEXT);
+    setMenuMessage('已恢复示例菜单，请按当天菜单核对价格和名额。');
+    window.setTimeout(() => setMenuMessage(''), 3000);
+  };
+
+  const handleNextBusiness = () => {
+    setRollInput('');
+    setResultMessage('');
+    setAnnouncement('');
+    setSelectedMenuId('');
+    setStaffId('');
+    setServiceName('');
+    setPriceInfo('');
+    setBusinessType('速写');
+    setSlots(1);
+    setCurrentPage('announcement');
+  };
+
   const handleRunRoll = () => {
     setErrorMessage('');
+    if (!staffId || !serviceName) {
+      setResultMessage('请先在「开单」页填写店员和业务名称。');
+      return;
+    }
+
     const customers = parseBatchCustomerRolls(rollInput);
     if (customers.length === 0) {
       setResultMessage('没有识别到有效的 roll 结果，请确认聊天记录格式。');
@@ -356,16 +545,23 @@ function App() {
       setResultMessage('名额数量需大于 0。');
       return;
     }
+    if (currentRecordToday && !window.confirm(
+      `今天已经为「${staffId} · ${serviceName}」记录过一次结果，确定要再记录一次吗？`
+    )) {
+      return;
+    }
 
     const record = createTransactionRecord(
       customers,
-      staffId || '未填写',
-      serviceName || '未填写',
+      staffId,
+      serviceName,
       slots,
       0, // 交易金额设为0
       '无拒接',
       pickStrategy,
-      slots
+      slots,
+      businessType,
+      priceInfo
     );
 
     // 添加到所有记录中
@@ -557,10 +753,23 @@ function App() {
     textShadow: currentPage === page ? 'none' : '0 1px 2px rgba(0,0,0,0.5)'
   });
 
+  // 小按钮（复制 / 换业务）
+  const copyButtonStyle: React.CSSProperties = {
+    padding: '6px 12px',
+    background: ff14Theme.buttonSecondary,
+    border: ff14Theme.borderLight,
+    color: ff14Theme.text,
+    cursor: 'pointer',
+    borderRadius: 4,
+    fontSize: 13,
+    fontWeight: 'bold',
+    whiteSpace: 'nowrap'
+  };
+
   // 权限检查
   const canAccessPage = (page: Page): boolean => {
     if (page === 'welcome') return true;
-    if (page === 'announcement' || page === 'roll') {
+    if (page === 'menu' || page === 'announcement' || page === 'roll') {
       return userRole === 'manager';
     }
     if (page === 'stats') {
@@ -579,7 +788,7 @@ function App() {
   if (currentPage === 'welcome' || !userRole) {
     return (
       <div style={{ 
-        padding: '32px', 
+        padding: 'clamp(16px, 3vw, 32px)', 
         color: ff14Theme.text, 
         background: ff14Theme.background, 
         minHeight: '100vh', 
@@ -603,7 +812,7 @@ function App() {
         }} />
         
         <h1 style={{ 
-          fontSize: 42, 
+          fontSize: 'clamp(28px, 5vw, 42px)', 
           marginBottom: 16,
           color: ff14Theme.gold,
           textShadow: `0 0 20px ${ff14Theme.gold}, 0 2px 10px rgba(0,0,0,0.8)`,
@@ -754,7 +963,7 @@ function App() {
 
   return (
     <div style={{ 
-      padding: '32px', 
+      padding: 'clamp(16px, 3vw, 32px)', 
       color: ff14Theme.text, 
       background: ff14Theme.background, 
       minHeight: '100vh', 
@@ -784,13 +993,15 @@ function App() {
         display: 'flex', 
         justifyContent: 'space-between', 
         alignItems: 'center', 
+        gap: 12,
+        flexWrap: 'wrap',
         marginBottom: 32,
         position: 'relative',
         zIndex: 1
       }}>
         <h1 style={{ 
           margin: 0,
-          fontSize: 36,
+          fontSize: 'clamp(26px, 4vw, 36px)',
           color: ff14Theme.gold,
           textShadow: `0 0 20px ${ff14Theme.gold}, 0 2px 10px rgba(0,0,0,0.8)`,
           fontWeight: 'bold',
@@ -838,134 +1049,322 @@ function App() {
       }}>
         {userRole === 'manager' && (
           <>
-            <button 
-              onClick={() => setCurrentPage('announcement')} 
-              aria-label="页面1：生成公告"
-              style={navButtonStyle('announcement')}
-              onMouseEnter={(e) => {
-                if (currentPage !== 'announcement') {
-                  e.currentTarget.style.border = ff14Theme.border;
-                  e.currentTarget.style.boxShadow = `0 0 15px ${ff14Theme.gold}`;
-                }
-              }}
-              onMouseLeave={(e) => {
-                if (currentPage !== 'announcement') {
-                  e.currentTarget.style.border = ff14Theme.borderLight;
-                  e.currentTarget.style.boxShadow = 'none';
-                }
-              }}
-            >
-              页面1：生成公告
-            </button>
-            <button 
-              onClick={() => setCurrentPage('roll')} 
-              aria-label="页面2：粘贴结果"
-              style={navButtonStyle('roll')}
-              onMouseEnter={(e) => {
-                if (currentPage !== 'roll') {
-                  e.currentTarget.style.border = ff14Theme.border;
-                  e.currentTarget.style.boxShadow = `0 0 15px ${ff14Theme.gold}`;
-                }
-              }}
-              onMouseLeave={(e) => {
-                if (currentPage !== 'roll') {
-                  e.currentTarget.style.border = ff14Theme.borderLight;
-                  e.currentTarget.style.boxShadow = 'none';
-                }
-              }}
-            >
-              页面2：粘贴结果
-            </button>
-            <button 
-              onClick={() => setCurrentPage('staff')} 
-              aria-label="店员视图"
-              style={navButtonStyle('staff')}
-              onMouseEnter={(e) => {
-                if (currentPage !== 'staff') {
-                  e.currentTarget.style.border = ff14Theme.border;
-                  e.currentTarget.style.boxShadow = `0 0 15px ${ff14Theme.gold}`;
-                }
-              }}
-              onMouseLeave={(e) => {
-                if (currentPage !== 'staff') {
-                  e.currentTarget.style.border = ff14Theme.borderLight;
-                  e.currentTarget.style.boxShadow = 'none';
-                }
-              }}
-            >
-              店员视图
-            </button>
-            <button 
-              onClick={() => setCurrentPage('guest')} 
-              aria-label="roll点查询"
-              style={navButtonStyle('guest')}
-              onMouseEnter={(e) => {
-                if (currentPage !== 'guest') {
-                  e.currentTarget.style.border = ff14Theme.border;
-                  e.currentTarget.style.boxShadow = `0 0 15px ${ff14Theme.gold}`;
-                }
-              }}
-              onMouseLeave={(e) => {
-                if (currentPage !== 'guest') {
-                  e.currentTarget.style.border = ff14Theme.borderLight;
-                  e.currentTarget.style.boxShadow = 'none';
-                }
-              }}
-            >
-              roll点查询
-            </button>
+            {([
+              ['menu', '今日菜单'],
+              ['announcement', '开单公告'],
+              ['roll', '粘贴 roll 结果'],
+              ['staff', '店员视图'],
+              ['guest', 'roll点查询'],
+            ] as [Page, string][]).map(([page, label]) => (
+              <button
+                key={page}
+                onClick={() => setCurrentPage(page)}
+                aria-label={label}
+                style={navButtonStyle(page)}
+                onMouseEnter={(e) => {
+                  if (currentPage !== page) {
+                    e.currentTarget.style.border = ff14Theme.border;
+                    e.currentTarget.style.boxShadow = `0 0 15px ${ff14Theme.gold}`;
+                  }
+                }}
+                onMouseLeave={(e) => {
+                  if (currentPage !== page) {
+                    e.currentTarget.style.border = ff14Theme.borderLight;
+                    e.currentTarget.style.boxShadow = 'none';
+                  }
+                }}
+              >
+                {label}
+              </button>
+            ))}
           </>
         )}
         {userRole === 'staff' && (
           <>
-            <button 
-              onClick={() => setCurrentPage('stats')} 
-              aria-label="页面3：店员统计"
-              style={navButtonStyle('stats')}
-              onMouseEnter={(e) => {
-                if (currentPage !== 'stats') {
-                  e.currentTarget.style.border = ff14Theme.border;
-                  e.currentTarget.style.boxShadow = `0 0 15px ${ff14Theme.gold}`;
-                }
-              }}
-              onMouseLeave={(e) => {
-                if (currentPage !== 'stats') {
-                  e.currentTarget.style.border = ff14Theme.borderLight;
-                  e.currentTarget.style.boxShadow = 'none';
-                }
-              }}
-            >
-              页面3：店员统计
-            </button>
-            <button 
-              onClick={() => setCurrentPage('guest')} 
-              aria-label="roll点查询"
-              style={navButtonStyle('guest')}
-              onMouseEnter={(e) => {
-                if (currentPage !== 'guest') {
-                  e.currentTarget.style.border = ff14Theme.border;
-                  e.currentTarget.style.boxShadow = `0 0 15px ${ff14Theme.gold}`;
-                }
-              }}
-              onMouseLeave={(e) => {
-                if (currentPage !== 'guest') {
-                  e.currentTarget.style.border = ff14Theme.borderLight;
-                  e.currentTarget.style.boxShadow = 'none';
-                }
-              }}
-            >
-              roll点查询
-            </button>
+            {([
+              ['stats', '店员统计'],
+              ['guest', 'roll点查询'],
+            ] as [Page, string][]).map(([page, label]) => (
+              <button
+                key={page}
+                onClick={() => setCurrentPage(page)}
+                aria-label={label}
+                style={navButtonStyle(page)}
+                onMouseEnter={(e) => {
+                  if (currentPage !== page) {
+                    e.currentTarget.style.border = ff14Theme.border;
+                    e.currentTarget.style.boxShadow = `0 0 15px ${ff14Theme.gold}`;
+                  }
+                }}
+                onMouseLeave={(e) => {
+                  if (currentPage !== page) {
+                    e.currentTarget.style.border = ff14Theme.borderLight;
+                    e.currentTarget.style.boxShadow = 'none';
+                  }
+                }}
+              >
+                {label}
+              </button>
+            ))}
           </>
         )}
       </div>
+
+      {/* 今日菜单（仅管理员） */}
+      {currentPage === 'menu' && canAccessPage('menu') && (
+        <section style={{ position: 'relative', zIndex: 1 }}>
+          <div style={{
+            background: ff14Theme.backgroundCard,
+            padding: 'clamp(18px, 3vw, 32px)',
+            borderRadius: 12,
+            border: ff14Theme.border,
+            boxShadow: ff14Theme.shadow,
+            maxWidth: 1100
+          }}>
+            <h2 style={{
+              fontSize: 24,
+              marginBottom: 12,
+              color: ff14Theme.gold,
+              textShadow: `0 0 10px ${ff14Theme.gold}`,
+              fontWeight: 'bold'
+            }}>今日菜单</h2>
+            <p style={{ marginBottom: 20, color: '#c9b99a', lineHeight: 1.7 }}>
+              开单和公告都从这里取数据。改完菜单点「保存菜单」即可，不需要改代码；
+              速写、摄影、设卡、肖像铭牌、盲盒都可以直接加，也可以写自定义类型。
+            </p>
+
+            <details style={{
+              marginBottom: 20,
+              background: '#1a1a1a',
+              border: '1px solid #3a3a3a',
+              borderRadius: 8,
+              padding: '10px 14px'
+            }}>
+              <summary style={{
+                cursor: 'pointer',
+                color: '#f4d03f',
+                fontWeight: 'bold',
+                fontSize: 15
+              }}>
+                从聊天文本识别（可选）
+              </summary>
+              <p style={{ margin: '10px 0 8px', fontSize: 13, color: '#a89a80', lineHeight: 1.6 }}>
+                直接粘贴 <code>2.老师 业务 价格 备注</code> 这种格式，网站会自动转成菜单行；
+                类型按「摄影 / 设卡 / 盲盒」等关键词猜，填入后请检查一下。
+              </p>
+              <textarea
+                id="loose-menu-input"
+                value={looseText}
+                onChange={(e) => setLooseText(e.target.value)}
+                rows={5}
+                aria-label="粘贴聊天菜单文本"
+                placeholder={`2.焚川 嬷童降世 自带肖像转手绘 500w
+3.蒼焰 摄影盲盒 500w 本次婉拒现代风糖水风
+4.牧村实 盲盒b*1`}
+                style={{
+                  width: '100%',
+                  padding: 10,
+                  background: '#0a0a0a',
+                  color: ff14Theme.text,
+                  border: ff14Theme.borderLight,
+                  borderRadius: 6,
+                  fontFamily: 'Consolas, "Courier New", monospace',
+                  fontSize: 13,
+                  lineHeight: 1.7,
+                  resize: 'vertical'
+                }}
+              />
+              <div style={{ marginTop: 8, display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                <button
+                  onClick={handleLooseImport}
+                  style={{
+                    padding: '8px 14px',
+                    background: ff14Theme.buttonPrimary,
+                    border: 'none',
+                    color: '#0a0a0a',
+                    cursor: 'pointer',
+                    borderRadius: 6,
+                    fontWeight: 'bold'
+                  }}
+                >
+                  识别并填入
+                </button>
+                <span style={{ fontSize: 12, color: '#a89a80' }}>
+                  也可以直接粘竖线格式，会自动识别。
+                </span>
+              </div>
+              {looseMessage && (
+                <p style={{
+                  margin: '8px 0 0',
+                  fontSize: 13,
+                  color: looseMessage.startsWith('已识别') ? '#8f8' : '#ffb3b3',
+                  lineHeight: 1.6
+                }}>
+                  {looseMessage}
+                </p>
+              )}
+            </details>
+
+            <div style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))',
+              gap: 24,
+              alignItems: 'start'
+            }}>
+              <div>
+                <label htmlFor="menu-text-input" style={{ display: 'block', fontWeight: 'bold', marginBottom: 6 }}>
+                  菜单文本（一行一条）：
+                </label>
+                <textarea
+                  id="menu-text-input"
+                  value={menuText}
+                  onChange={(e) => {
+                    setMenuText(e.target.value);
+                    if (menuErrors.length > 0) setMenuErrors([]);
+                  }}
+                  spellCheck={false}
+                  style={{
+                    width: '100%',
+                    minHeight: 360,
+                    padding: 12,
+                    fontFamily: 'Consolas, "Courier New", monospace',
+                    fontSize: 13,
+                    lineHeight: 1.7,
+                    background: ff14Theme.backgroundDark,
+                    color: ff14Theme.text,
+                    border: ff14Theme.borderLight,
+                    borderRadius: 6,
+                    outline: 'none',
+                    resize: 'vertical'
+                  }}
+                />
+                <p style={{ marginTop: 8, fontSize: 13, color: '#a89a80', lineHeight: 1.6 }}>
+                  格式：<code>业务类型 | 老师 | 业务 | 价格 | 名额 | 备注</code><br />
+                  价格和备注可以留空；名额不写默认为 1；<code>#</code> 开头是注释。
+                </p>
+
+                {menuErrors.length > 0 && (
+                  <div style={{
+                    marginTop: 8,
+                    padding: 10,
+                    background: '#3a1a1a',
+                    border: '1px solid #a55',
+                    borderRadius: 6,
+                    fontSize: 13,
+                    color: '#ffb3b3',
+                    lineHeight: 1.6
+                  }}>
+                    {menuErrors.map((error) => <div key={error}>· {error}</div>)}
+                  </div>
+                )}
+                {menuMessage && (
+                  <p style={{ marginTop: 8, fontSize: 13, color: '#8f8' }}>{menuMessage}</p>
+                )}
+
+                <div style={{ marginTop: 12, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <button
+                    onClick={handleSaveMenu}
+                    style={{
+                      padding: '10px 18px',
+                      background: ff14Theme.buttonPrimary,
+                      border: 'none',
+                      color: '#0a0a0a',
+                      cursor: 'pointer',
+                      borderRadius: 6,
+                      fontWeight: 'bold'
+                    }}
+                  >
+                    保存菜单
+                  </button>
+                  <button
+                    onClick={handleResetMenu}
+                    style={{
+                      padding: '10px 18px',
+                      background: ff14Theme.buttonSecondary,
+                      border: ff14Theme.borderLight,
+                      color: ff14Theme.text,
+                      cursor: 'pointer',
+                      borderRadius: 6,
+                      fontWeight: 'bold'
+                    }}
+                  >
+                    恢复示例菜单
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <h3 style={{ fontSize: 18, marginBottom: 10 }}>预览（{parsedMenu.items.length} 条）</h3>
+                {parsedMenu.items.length === 0 ? (
+                  <p style={{ color: '#a89a80' }}>还没有可用的业务，先在上面写一行吧。</p>
+                ) : (
+                  <div style={{
+                    maxHeight: 480,
+                    overflowY: 'auto',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 8
+                  }}>
+                    {parsedMenu.items.map((item) => (
+                      <div
+                        key={item.id}
+                        style={{
+                          background: '#1a1a1a',
+                          border: '1px solid #3a3a3a',
+                          borderRadius: 6,
+                          padding: 10
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                          <div>
+                            <div style={{ color: '#f4d03f', fontWeight: 'bold', marginBottom: 4 }}>
+                              {item.businessType} · {item.staffId}
+                            </div>
+                            <div style={{ fontSize: 14, color: '#ddd' }}>
+                              {item.serviceName}{item.priceInfo ? ` · ${item.priceInfo}` : ''} · {item.slots} 位
+                            </div>
+                            {item.note && (
+                              <div style={{ fontSize: 12, color: '#a89a80', marginTop: 4, lineHeight: 1.5 }}>
+                                {item.note}
+                              </div>
+                            )}
+                          </div>
+                          <button
+                            onClick={() => {
+                              applyMenuItem(item);
+                              setCurrentPage('announcement');
+                            }}
+                            style={{
+                              alignSelf: 'center',
+                              padding: '6px 10px',
+                              background: '#2b2d30',
+                              border: '1px solid #8b7355',
+                              color: ff14Theme.text,
+                              cursor: 'pointer',
+                              borderRadius: 4,
+                              fontSize: 12,
+                              whiteSpace: 'nowrap'
+                            }}
+                          >
+                            用它开单
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* 页面1：生成公告（仅管理员） */}
       {currentPage === 'announcement' && canAccessPage('announcement') && (
         <section style={{ position: 'relative', zIndex: 1 }}>
           <div style={{
             background: ff14Theme.backgroundCard,
-            padding: '32px',
+            padding: 'clamp(18px, 3vw, 32px)',
             borderRadius: 12,
             border: ff14Theme.border,
             boxShadow: ff14Theme.shadow,
@@ -973,12 +1372,75 @@ function App() {
           }}>
             <h2 style={{ 
               fontSize: 24, 
-              marginBottom: 24,
+              marginBottom: 12,
               color: ff14Theme.gold,
               textShadow: `0 0 10px ${ff14Theme.gold}`,
               fontWeight: 'bold'
-            }}>① 填写业务信息（用于自动生成公告）</h2>
+            }}>开单：填写业务信息</h2>
+            <p style={{ marginBottom: 20, color: '#c9b99a', lineHeight: 1.6 }}>
+              从「今日菜单」选一笔业务，公告会自动带出业务类型、老师、价格和名额；也可以手动填写。
+            </p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <label htmlFor="menu-select">
+              从今日菜单选择（推荐）：
+              <select
+                id="menu-select"
+                name="menu-select"
+                value={selectedMenuId}
+                onChange={(e) => handleMenuItemSelect(e.target.value)}
+                aria-label="从今日菜单选择业务"
+                style={{ width: '100%', padding: 8, marginTop: 4 }}
+              >
+                <option value="">-- 手动填写 --</option>
+                {menuTypes.map((type) => {
+                  const group = menuItems.filter((entry) => entry.businessType === type);
+                  if (group.length === 0) return null;
+                  return (
+                    <optgroup key={type} label={type}>
+                      {group.map((item) => (
+                        <option key={item.id} value={item.id}>
+                          {item.staffId} · {item.serviceName}{item.priceInfo ? ` · ${item.priceInfo}` : ''}（{item.slots} 位）
+                        </option>
+                      ))}
+                    </optgroup>
+                  );
+                })}
+              </select>
+            </label>
+            {menuItems.length === 0 && (
+              <p style={{ fontSize: 13, color: '#f4d03f' }}>
+                菜单还是空的，先到「今日菜单」页添加，或者直接在下面手动填写。
+              </p>
+            )}
+            {selectedMenuItem?.note && (
+              <p style={{
+                margin: 0,
+                padding: '8px 10px',
+                background: '#2b2d30',
+                border: '1px solid #3a3a3a',
+                borderRadius: 6,
+                fontSize: 13,
+                color: '#c9b99a',
+                lineHeight: 1.6
+              }}>
+                备注：{selectedMenuItem.note}
+              </p>
+            )}
+            <label htmlFor="business-type">
+              业务类型（决定公告里写“速写业务 / 摄影业务 / 设卡业务”）：
+              <select
+                id="business-type"
+                name="business-type"
+                value={businessType}
+                onChange={(e) => setBusinessType(e.target.value)}
+                aria-label="业务类型"
+                style={{ width: '100%', padding: 8, marginTop: 4 }}
+              >
+                {menuTypes.map((type) => (
+                  <option key={type} value={type}>{type}</option>
+                ))}
+              </select>
+            </label>
             <label htmlFor="staff-id">
               店员 ID / 称号：
               <input
@@ -986,37 +1448,28 @@ function App() {
                 name="staff-id"
                 value={staffId}
                 onChange={(e) => setStaffId(e.target.value)}
-                placeholder="如 睠恋/Igniss 老师"
+                placeholder="如 楚川 / Igniss 老师"
                 aria-label="店员 ID 或称号"
                 style={{ width: '100%', padding: 8, marginTop: 4 }}
               />
             </label>
-            <label htmlFor="service-select">
-              业务名称（可下拉选择预设或手动输入）：
-              <select
-                id="service-select"
-                name="service-select"
-                value=""
-                onChange={(e) => {
-                  if (e.target.value) setServiceName(e.target.value);
-                }}
-                aria-label="业务名称预设选择"
-                style={{ width: '100%', padding: 8, marginTop: 4, marginBottom: 4 }}
-              >
-                <option value="">-- 快速选择预设 --</option>
-                {PRESET_SERVICES.map(s => (
-                  <option key={s} value={s}>{s}</option>
-                ))}
-              </select>
+            <label htmlFor="service-name">
+              业务名称：
               <input
                 id="service-name"
                 name="service-name"
+                list="service-presets"
                 value={serviceName}
                 onChange={(e) => setServiceName(e.target.value)}
-                placeholder="或手动输入"
-                aria-label="业务名称手动输入"
-                style={{ width: '100%', padding: 8 }}
+                placeholder="如 转手绘肖像 / 摄影盲盒"
+                aria-label="业务名称"
+                style={{ width: '100%', padding: 8, marginTop: 4 }}
               />
+              <datalist id="service-presets">
+                {PRESET_SERVICES.map((service) => (
+                  <option key={service} value={service} />
+                ))}
+              </datalist>
             </label>
             <label htmlFor="price-info">
               价格 / 数量信息：
@@ -1074,21 +1527,92 @@ function App() {
             <button 
               onClick={handleGenerateAnnouncement} 
               aria-label="生成公告文案"
-              style={{ padding: '10px 16px', marginTop: 12 }}
+              style={{
+                padding: '10px 16px',
+                marginTop: 12,
+                background: ff14Theme.buttonPrimary,
+                border: 'none',
+                color: '#0a0a0a',
+                borderRadius: 6,
+                fontWeight: 'bold',
+                cursor: 'pointer'
+              }}
             >
               生成公告文案
             </button>
             {errorMessage && <p style={{ color: '#f88' }}>{errorMessage}</p>}
+            {currentRecordToday && (
+              <div style={{
+                padding: 10,
+                background: '#3a2a1a',
+                border: '1px solid #d4af37',
+                borderRadius: 6,
+                fontSize: 13,
+                lineHeight: 1.6
+              }}>
+                ⚠ 今天已经为「{staffId} · {serviceName}」出过结果：
+                {currentRecordToday.selectedCustomers.map((c) => `${c.customerId}（${c.rollValue}点）`).join('、')}。
+                如果要重 roll，请先到「粘贴 roll 结果」页删除旧记录。
+              </div>
+            )}
             {announcementPreview && (
               <div style={{ background: '#2b2d30', padding: 12, borderRadius: 6, lineHeight: 1.6 }}>
                 <strong>公告预览：</strong>
-                <p style={{ whiteSpace: 'pre-wrap' }}>{announcementPreview}</p>
+                <p style={{ whiteSpace: 'pre-wrap', margin: '6px 0 0' }}>{announcementPreview}</p>
               </div>
             )}
             {announcement && (
               <div style={{ background: '#1f6feb20', padding: 12, borderRadius: 6, lineHeight: 1.6 }}>
-                <strong>已生成公告（可复制粘贴游戏频道）：</strong>
-                <p style={{ whiteSpace: 'pre-wrap' }}>{announcement}</p>
+                <div style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: 8,
+                  marginBottom: 8,
+                  flexWrap: 'wrap'
+                }}>
+                  <strong>已生成公告（可直接修改后复制）：</strong>
+                  <button
+                    onClick={() => copyToClipboard(announcement, 'announcement')}
+                    style={copyButtonStyle}
+                  >
+                    {copiedKey === 'announcement' ? '已复制 ✓' : '复制公告'}
+                  </button>
+                </div>
+                <textarea
+                  value={announcement}
+                  onChange={(e) => setAnnouncement(e.target.value)}
+                  rows={5}
+                  aria-label="可编辑的公告文案"
+                  style={{
+                    width: '100%',
+                    padding: 10,
+                    background: '#0a0a0a',
+                    color: ff14Theme.text,
+                    border: ff14Theme.borderLight,
+                    borderRadius: 6,
+                    fontFamily: 'inherit',
+                    fontSize: 15,
+                    lineHeight: 1.7,
+                    resize: 'vertical'
+                  }}
+                />
+                <div style={{ marginTop: 10 }}>
+                  <button
+                    onClick={() => setCurrentPage('roll')}
+                    style={{
+                      padding: '10px 16px',
+                      background: ff14Theme.buttonPrimary,
+                      border: 'none',
+                      color: '#0a0a0a',
+                      borderRadius: 6,
+                      fontWeight: 'bold',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    下一步：粘贴 roll 结果 →
+                  </button>
+                </div>
               </div>
             )}
           </div>
@@ -1099,7 +1623,30 @@ function App() {
       {/* 页面2：粘贴roll结果（仅管理员） */}
       {currentPage === 'roll' && canAccessPage('roll') && (
         <section>
-          <h2 style={{ fontSize: 20, marginBottom: 16 }}>② 粘贴 roll 结果，自动选人</h2>
+          <h2 style={{ fontSize: 20, marginBottom: 12 }}>粘贴 roll 结果，自动选人</h2>
+          <div style={{
+            marginBottom: 16,
+            padding: '10px 12px',
+            background: '#2b2d30',
+            border: '1px solid #444',
+            borderRadius: 6,
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: 12,
+            flexWrap: 'wrap',
+            fontSize: 14
+          }}>
+            <span>
+              <strong>当前开单：</strong>
+              {staffId && serviceName
+                ? `${businessType} · ${staffId} · ${serviceName}${priceInfo ? ` · ${priceInfo}` : ''} · ${slots} 位`
+                : '还没有选择业务，请先去「开单公告」填写'}
+            </span>
+            <button onClick={() => setCurrentPage('announcement')} style={copyButtonStyle}>
+              {staffId && serviceName ? '换一笔业务' : '去开单'}
+            </button>
+          </div>
           <p style={{ marginBottom: 12 }}>把游戏里聊天日志复制进来（保留原格式即可，括号里的"最大100"会自动忽略）。</p>
           <label htmlFor="roll-input" style={{ display: 'block', marginBottom: 8 }}>
             Roll 点结果输入：
@@ -1134,8 +1681,40 @@ function App() {
             </button>
           </div>
           {resultMessage && (
-            <div style={{ marginTop: 16, background: '#2b2d30', padding: 16, borderRadius: 6, whiteSpace: 'pre-wrap', lineHeight: 1.6 }}>
-              {resultMessage}
+            <div style={{ marginTop: 16, background: '#2b2d30', padding: 16, borderRadius: 6 }}>
+              <div style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: 8,
+                marginBottom: 8,
+                flexWrap: 'wrap'
+              }}>
+                <strong>中选结果（可直接复制到游戏）：</strong>
+                <button
+                  onClick={() => copyToClipboard(resultMessage, 'result')}
+                  style={copyButtonStyle}
+                >
+                  {copiedKey === 'result' ? '已复制 ✓' : '复制结果'}
+                </button>
+              </div>
+              <p style={{ whiteSpace: 'pre-wrap', lineHeight: 1.7, margin: 0 }}>{resultMessage}</p>
+              <div style={{ marginTop: 12 }}>
+                <button
+                  onClick={handleNextBusiness}
+                  style={{
+                    padding: '10px 16px',
+                    background: ff14Theme.buttonPrimary,
+                    border: 'none',
+                    color: '#0a0a0a',
+                    borderRadius: 6,
+                    fontWeight: 'bold',
+                    cursor: 'pointer'
+                  }}
+                >
+                  已保存，开下一单 →
+                </button>
+              </div>
             </div>
           )}
 
@@ -1175,7 +1754,7 @@ function App() {
                         #{idx + 1} - {record.time.toLocaleString('zh-CN')}
                       </div>
                       <div style={{ marginBottom: 4 }}>
-                        <strong>店员：</strong>{record.staffId} | <strong>业务：</strong>{record.serviceName} | <strong>名额：</strong>{record.amount}
+                        <strong>店员：</strong>{record.staffId} | <strong>业务：</strong>{record.businessType ? `${record.businessType} · ` : ''}{record.serviceName} | <strong>名额：</strong>{record.amount}
                       </div>
                       <div style={{ fontSize: 14, color: '#ccc', marginBottom: 4 }}>
                         参与：{record.customers.map(c => `${c.customerId}(${c.rollValue})`).join('、')}
