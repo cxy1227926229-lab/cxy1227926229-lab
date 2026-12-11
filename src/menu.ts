@@ -4,8 +4,8 @@
  * 菜单是“公告 / 开单”的唯一数据源，改菜单不需要改代码：
  * 在网站「今日菜单」页按一行一条的格式编辑即可。
  *
- * 格式：业务类型 | 老师 | 业务 | 价格 | 名额
- * 例：  摄影 | 小铃 | 摄影盲盒 | 100w | 2
+ * 格式：业务类型 | 老师 | 业务 | 价格 | 名额 | 备注
+ * 例：  摄影 | 红毛兔 | 摄影盲盒 | 100w | 2 | 只接龙猫兔人精
  */
 
 export type MenuItem = {
@@ -21,34 +21,26 @@ export type MenuItem = {
 /** 公告里支持的业务类型；菜单里也可以写别的类型，不会被拒绝 */
 export const BUSINESS_TYPES = ['速写', '摄影', '设卡', '肖像铭牌', '盲盒'] as const;
 
-export const MENU_STORAGE_KEY = 'ffxiv-roll-menu-v1';
+export const MENU_STORAGE_KEY = 'ffxiv-roll-menu-v2';
+export const LEGACY_MENU_STORAGE_KEY = 'ffxiv-roll-menu-v1';
 
 /**
- * 示例菜单：按 p3 / p4 的当日菜单整理。
- * 价格或名额不确定的留空 / 写 1，正式开单前请在「今日菜单」页核对。
+ * 示例菜单：只使用猫么 / 红毛兔 / 河狸这几个代称，不出现真实店员名或 ID。
+ * 正式开单前请在「今日菜单」页粘贴当天接龙并核对价格 / 名额。
  */
 export const DEFAULT_MENU_TEXT = `# 格式：业务类型 | 老师 | 业务 | 价格 | 名额 | 备注
-# 价格可以留空；名额不写默认为 1；备注也可以不写
-# 下面是根据 p3/p4 整理的示例，请按当天菜单修改后再保存
+# 老师名 / ID 用接龙里的名字；下面是示例，可以整段删掉后粘贴自己的接龙
+# 价格和备注可以留空；名额不写默认为 1
 
 # —— 速写 ——
-速写 | 调味海苔(染春景) | 拍公肥小食 | 200w | 2 | 不接铠甲/异色皮；不接龙/鲁加/大猫
-速写 | 楚川 | 转手绘肖像 | 500w | 1 | 需自带的图；只要女号无眼镜
-速写 | 空蝉苍 | 桌宠 | 1kw | 1 |
-速写 | 生巧椰椰冰 | 盲盒B | 500w | 1 |
-速写 | 郎景 | 简单设卡 |  | 1 | 不接大猫/鲁加/复杂配饰/镜头
-速写 | Lgniss | 一盘 | 2kw | 1 | 公掉了*1；烦掉了*1
-速写 | 塞冰的幻想 | 盲盒 | 500w | 2 |
+速写 | 猫么 | 拍公肥小食 | 200w | 2 | 不接大猫
+速写 | 河狸 | 转手绘肖像 | 500w | 1 | 需自带的图
 
 # —— 摄影 ——
-摄影 | Clitus | 摄影盲盒 | 无偿 | 1 | 不接大猫/光武
-摄影 | 小铃 | 摄影盲盒 | 100w | 2 | 只接龙猫兔人精
-摄影 | 苍焰 | 立等可取证件照 | 150w | 1 |
-摄影 | 云志 | 电影照盲盒 |  | 1 | 只接奇幻/中世纪设定
-摄影 | 星天开门神 | 跟拍 | 无偿 | 1 |
+摄影 | 红毛兔 | 摄影盲盒 | 100w | 2 | 只接龙猫兔人精
 
 # —— 设卡 ——
-设卡 | 维加斯 | 神裁盲盒 | 520w | 1 | 一份一人食
+设卡 | 红毛兔 | 神裁盲盒 | 520w | 1 | 一份一人食
 `;
 
 export type ParseMenuResult = {
@@ -100,7 +92,7 @@ export function parseMenuText(text: string): ParseMenuResult {
   });
 
   if (!items.length && !errors.length) {
-    errors.push('菜单还是空的，请至少写一行，例如：摄影 | 小铃 | 摄影盲盒 | 100w | 2');
+    errors.push('菜单还是空的，请至少写一行，例如：摄影 | 红毛兔 | 摄影盲盒 | 100w | 2');
   }
 
   return { items, errors };
@@ -131,9 +123,9 @@ function inferBusinessType(serviceName: string, fallback: string): string {
 /**
  * 识别这种“从菜单/聊天里直接复制”的格式：
  *
- *   2.焚川 嬷童降世 自带肖像转手绘 500w
- *   3.蒼焰 摄影盲盒 500w 本次婉拒现代风糖水风
- *   4.牧村实 盲盒b*1
+ *   2.猫么 盲盒B*1
+ *   3.红毛兔 摄影盲盒 500w 本次婉拒现代风糖水风
+ *   4.河狸 转手绘肖像 500w 自带图
  *
  * 也支持分类标题（速写 / 摄影 / 设卡 / 铭牌）作为后续条目的类型。
  * 识别结果是“猜测”，填进菜单后仍可手动修改。
@@ -156,7 +148,7 @@ export function parseLooseMenuText(text: string): ParseMenuResult {
     line = line.replace(/^\s*(?:\d+|[一二三四五六七八九十]+)\s*[.、．)）]\s*/, '').trim();
     if (!line) return;
 
-    // 分类标题，或“摄影 小铃 ...”这种类型前缀
+    // 分类标题，或“摄影 红毛兔 ...”这种类型前缀
     let explicitType = '';
     const typeMatch = line.match(/^[【\[]?(速写|摄影|设卡|肖像铭牌|铭牌|盲盒)[】\]]?\s*[:：]?\s*/);
     if (typeMatch) {
@@ -181,7 +173,7 @@ export function parseLooseMenuText(text: string): ParseMenuResult {
 
     const parts = line.split(/\s+/).filter(Boolean);
     if (parts.length < 2) {
-      errors.push(`第 ${index + 1} 行：至少要有「老师 业务」，例如：焚川 嬷童降世 500w`);
+      errors.push(`第 ${index + 1} 行：至少要有「老师 业务」，例如：猫么 盲盒B 500w`);
       return;
     }
 

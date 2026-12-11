@@ -13,6 +13,7 @@ import { database, ref, onValue, set, off } from './firebase';
 import {
   BUSINESS_TYPES,
   DEFAULT_MENU_TEXT,
+  LEGACY_MENU_STORAGE_KEY,
   MENU_STORAGE_KEY,
   parseLooseMenuText,
   parseMenuText,
@@ -106,7 +107,15 @@ function App() {
   // 读取上次保存的今日菜单
   useEffect(() => {
     try {
-      const saved = localStorage.getItem(MENU_STORAGE_KEY);
+      let saved = localStorage.getItem(MENU_STORAGE_KEY);
+      if (!saved) {
+        // 旧版默认菜单里有真实店员名，不迁移；只迁移用户自己粘贴/修改过的菜单
+        const legacy = localStorage.getItem(LEGACY_MENU_STORAGE_KEY);
+        if (legacy && !legacy.includes('下面是根据 p3/p4 整理的示例')) {
+          saved = legacy;
+          localStorage.setItem(MENU_STORAGE_KEY, legacy);
+        }
+      }
       if (!saved) return;
       const parsed = parseMenuText(saved);
       if (parsed.items.length > 0) {
@@ -1146,21 +1155,21 @@ function App() {
                 fontWeight: 'bold',
                 fontSize: 15
               }}>
-                从聊天文本识别（可选）
+                从 QQ 群接龙复制填写
               </summary>
               <p style={{ margin: '10px 0 8px', fontSize: 13, color: '#a89a80', lineHeight: 1.6 }}>
-                直接粘贴 <code>2.老师 业务 价格 备注</code> 这种格式，网站会自动转成菜单行；
-                类型按「摄影 / 设卡 / 盲盒」等关键词猜，填入后请检查一下。
+                把 QQ 群接龙整段复制进来（<code>2.老师 业务 价格</code> 这种格式），
+                网站会自动转成菜单行；类型按「摄影 / 设卡 / 盲盒」等关键词猜，填入后请检查。
               </p>
               <textarea
                 id="loose-menu-input"
                 value={looseText}
                 onChange={(e) => setLooseText(e.target.value)}
                 rows={5}
-                aria-label="粘贴聊天菜单文本"
-                placeholder={`2.焚川 嬷童降世 自带肖像转手绘 500w
-3.蒼焰 摄影盲盒 500w 本次婉拒现代风糖水风
-4.牧村实 盲盒b*1`}
+                aria-label="粘贴 QQ 群接龙"
+                placeholder={`2.猫么 盲盒B*1
+3.红毛兔 摄影盲盒 500w
+4.河狸 转手绘肖像 500w 自带图`}
                 style={{
                   width: '100%',
                   padding: 10,
@@ -1187,7 +1196,7 @@ function App() {
                     fontWeight: 'bold'
                   }}
                 >
-                  识别并填入
+                  识别接龙并填入
                 </button>
                 <span style={{ fontSize: 12, color: '#a89a80' }}>
                   也可以直接粘竖线格式，会自动识别。
@@ -1448,7 +1457,7 @@ function App() {
                 name="staff-id"
                 value={staffId}
                 onChange={(e) => setStaffId(e.target.value)}
-                placeholder="如 楚川 / Igniss 老师"
+                placeholder="如 猫么 / 红毛兔"
                 aria-label="店员 ID 或称号"
                 style={{ width: '100%', padding: 8, marginTop: 4 }}
               />
@@ -2017,7 +2026,7 @@ function App() {
                 name="staff-viewer-id"
                 value={staffViewerId}
                 onChange={(e) => setStaffViewerId(e.target.value)}
-                placeholder="如 睠恋/Igniss 老师"
+                placeholder="如 猫么 / 红毛兔"
                 aria-label="输入店员ID或称号"
                 style={{ width: '100%', maxWidth: 300, padding: 8, marginTop: 4 }}
               />

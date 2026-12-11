@@ -235,7 +235,7 @@ function filterRecordsForView(records: TransactionRecord[], role: 'manager' | 's
 // -------------------- 批量粘贴解析 --------------------
 
 // 解析聊天记录格式，例如：
-// “[晓晓贝8]<维加斯> 宇宙和香 掷出了 672 点！（最大100）”
+// “[猫么]<红毛兔> 宇宙和香 掷出了 672 点！（最大100）”
 function parseBatchCustomerRolls(input: string): CustomerRoll[] {
   return input
     .split('\n')
